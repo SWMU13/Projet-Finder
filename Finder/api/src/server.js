@@ -34,19 +34,21 @@ app.get("/hotels/:id", (req, res) => {
   res.json(hotel);
 });
 
-app.get("/chambres", (req, res) => res.json(chambres));
+//app.get("/chambres", (req, res) => res.json(chambres));
 
 app.get("/chambres/:id", (req, res) => {
   const chambre = chambres.find((c) => c.id === parseInt(req.params.id));
   if (!chambre) return res.status(404).json({ error: "Chambre not found" });
   res.json(chambre);
+});
 
-  app.get("/chambres", (req, res) => {
-    const prixMax = parseInt(req.query.prix_max);
-    const chambre = chambres.filter((c) => c.prix_nuit <= prixMax);
-    if (!chambre) {
-      return res.status(404).json({ error: "Aucune chambre trouvée" });
-    }
-    res.json(chambre);
-  });
+app.get("/chambres", (req, res) => {
+  const prixMax = Number(req.query.prix_max);
+  const chambre = chambres.filter((c) => c.prix_nuit <= prixMax);
+  if (chambre.length === 0) {
+    return res.status(404).json({
+      error: "Aucune chambre trouvée",
+    });
+  }
+  res.json(chambre);
 });
