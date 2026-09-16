@@ -19,3 +19,62 @@ id Int @id @default(autoincrement())
 titre String
 @@map("livres")
 }
+
+
+model Chambre {
+id Int @id @default(autoincrement())
+hotel Hotel @relation(fields: [hotelId], references: [id])
+hotelId Int @map("hotel_id")
+numero  Int
+categorie String
+capacite Int 
+prixNuit Int @map("prix_nuit")
+description String 
+disponible Boolean 
+reservation Reservation[]
+@@map("chambre")
+}
+
+model Compte {
+id Int @id @default(autoincrement())
+role String
+email String @unique
+motDePasseClaire String @map("mot_de_passe_clair")
+nom  String
+prenom String
+hotel Hotel @relation(fields: [hotelId], references: [id])
+hotelId Int @map("hotel_id")
+reservation Reservation[]
+@@map("compte")
+}
+
+
+model Hotel{
+id Int @id @default(autoincrement())
+nom  String
+etoiles Int
+adresse String 
+codePostal Int @map("code_postal")
+ville String
+telephone Int
+email String @unique
+gerant String
+description String
+compte Compte[]
+chambre Chambre[]
+@@map("hotel")
+}
+
+model Reservation{
+id Int @id @default(autoincrement())
+compte Compte @relation(fields: [compteId], references: [id])
+compteId Int  @map("compte_id")
+chambre Chambre @relation(fields: [chambreId],references: [id])
+chambreId Int @map("chambre_id")
+dateArrivee DateTime @map("date_arrivee")
+dateDepart DateTime @map("date_depart")
+nbPersonnes Int @map("nb_personnes")
+statut String
+demandeSpeciale String @map("demande_speciale")
+@@map("reservation")
+}
