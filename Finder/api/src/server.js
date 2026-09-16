@@ -2,7 +2,9 @@ import "dotenv/config";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import express from "express";
+import { PrismaClient } from "@prisma/client";
 
+const prisma = new PrismaClient();
 const app = express();
 app.use(express.json());
 
@@ -26,6 +28,13 @@ const chambres = JSON.parse(
   ),
 );
 
+const reservations = JSON.parse(
+  readFileSync(
+    path.join(import.meta.dirname, "..", "finder-data", "reservations.json"),
+    "utf8",
+  ),
+);
+
 app.get("/hotels", (req, res) => res.json(hotels));
 
 app.get("/hotels/:id", (req, res) => {
@@ -42,7 +51,26 @@ app.get("/chambres/:id", (req, res) => {
   res.json(chambre);
 });
 
-app.get("/chambres", (req, res) => {
+app.get("/hotels/:id/chambres", async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) {
+    return res.status(404).json({ erreur: "Hôtel introuvable" });
+  }
+  const hotel = await prisma.hotel.findUnique({
+    where: { id },
+  });
+  if (!hotel) {
+    return res.status(404).json({ erreur: "Hôtel introuvable" });
+  }
+  const chambres = await prisma.chambre.findMany({
+    where: {
+      hotelId: id,
+    },
+  });
+  res.json(chambres);
+});
+
+/*app.get("/chambres", (req, res) => {
   const prixMax = Number(req.query.prix_max);
   const chambre = chambres.filter((c) => c.prix_nuit <= prixMax);
   if (chambre.length === 0) {
@@ -51,4 +79,23 @@ app.get("/chambres", (req, res) => {
     });
   }
   res.json(chambre);
+});
+*/
+app.get("/chambres", async (req, res) => {
+  const { capacite, categorie, hotel, prix_nuit } = req.query;
+  let filter = {};
+  if (capacite) {
+    filter.capacite = Number(capacite);
+  }
+  if (categorie) {
+    filter.categorie = categorie;
+  }
+  if (hotel) {
+    filter.hotelId = Number(hotel);
+  }
+  if (prix_nuit) {
+    filter.prixNuit = Number(prix_nuit);
+  }
+  const chambres = await prisma.chambre.findMany({ where: filter });
+  res.json(chambres);
 });
