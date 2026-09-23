@@ -5,10 +5,20 @@ import express from "express";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import { PrismaClient } from "@prisma/client";
+import cookieParser from "cookie-parser";
+import { z } from "zod";
+import {
+  schemaInscription,
+  schemaConnexion,
+  schemaChambre,
+  schemaModifChambre,
+  schemaModifProfil,
+} from "./schemas.js";
 
 const prisma = new PrismaClient();
 const app = express();
 app.use(express.json());
+app.use(cookieParser());
 
 const JWT_SECRET = process.env.JWT_SECRET ?? "finder-dev-secret-change-me";
 const revokedTokens = new Set();
@@ -188,32 +198,33 @@ app.get("/reservations", async (req, res) => {
   const reservation = await prisma.reservation.findMany({ where: filter });
   res.json(reservation);
 });
-
 app.post("/auth/register", async (req, res) => {
-  const { email, motDePasse, nom, prenom } = req.body ?? {};
-  if (
-    typeof email !== "string" ||
-    typeof motDePasse !== "string" ||
-    typeof nom !== "string" ||
-    typeof prenom !== "string"
-  ) {
-    return erreurValidation(res, [
-      "email, motDePasse, nom et prenom sont obligatoires",
-    ]);
+  const resultat = schemaInscription.safeParse(req.body);
+
+  if (!resultat.success) {
+    return res.status(400).json({
+      erreur: "Corps mal formé",
+      details: resultat.error.issues.map((issue) => issue.message),
+    });
   }
+
+  const { email, motDePasse, nom, prenom } = resultat.data;
+
   try {
     const motDePasseClaire = await bcrypt.hash(motDePasse, 10);
+
     const compteCree = await prisma.compte.create({
       data: {
         email: email.trim().toLowerCase(),
         motDePasseClaire,
-        nom,
-        prenom,
+        nom: nom.trim(),
+        prenom: prenom.trim(),
         role: "voyageur",
         hotelId: null,
       },
       select: comptePublic,
     });
+
     return res.status(201).json(compteCree);
   } catch (error) {
     if (error.code === "P2002") {
@@ -221,17 +232,25 @@ app.post("/auth/register", async (req, res) => {
         erreur: "Email déjà utilisé",
       });
     }
+
     return res.status(500).json({
       erreur: "Erreur interne",
     });
   }
 });
-app.post("/auth/login", async (req, res) => {
-  const { email, motDePasse } = req.body ?? {};
 
-  if (typeof email !== "string" || typeof motDePasse !== "string") {
-    return erreurValidation(res, ["email et motDePasse sont obligatoires"]);
+app.post("/auth/login", async (req, res) => {
+  const resultat = schemaConnexion.safeParse(req.body);
+
+  if (!resultat.success) {
+    return res.status(400).json({
+      erreur: "Corps mal formé",
+      details: resultat.error.issues.map((issue) => issue.message),
+    });
   }
+
+  const { email, motDePasse } = resultat.data;
+
   const compte = await prisma.compte.findUnique({
     where: {
       email: email.trim().toLowerCase(),
@@ -249,6 +268,24 @@ app.post("/auth/login", async (req, res) => {
       expiresIn: "24h",
     },
   );
+  const refreshToken = jwt.sign(
+    {
+      userId: compte.id,
+      role: compte.role,
+      hotelId: compte.hotelId,
+    },
+    process.env.JWT_REFRESH_SECRET,
+    {
+      expiresIn: "7d",
+    },
+  );
+
+  res.cookie("refresh", refreshToken, {
+    httpOnly: true,
+    secure: true,
+    sameSite: "strict",
+  });
+
   return res.json({
     token,
     compte: {
@@ -257,11 +294,52 @@ app.post("/auth/login", async (req, res) => {
     },
   });
 });
+app.post("/auth/refresh", (req, res) => {
+  const refreshToken = req.cookies.refresh;
+
+  if (!refreshToken) {
+    return res.status(401).json({
+      erreur: "Refresh token requis",
+    });
+  }
+
+  try {
+    const payload = jwt.verify(refreshToken, process.env.JWT_REFRESH_SECRET);
+
+    const token = jwt.sign(
+      {
+        userId: payload.userId,
+        role: payload.role,
+        hotelId: payload.hotelId,
+      },
+      JWT_SECRET,
+      {
+        expiresIn: "24h",
+      },
+    );
+
+    return res.json({ token });
+  } catch {
+    return res.status(401).json({
+      erreur: "Refresh token invalide ou expiré",
+    });
+  }
+});
+
 app.post("/auth/logout", authentifier, (req, res) => {
   return res.status(204).end();
 });
 
 app.post("/chambres", authentifier, exigeRole("hotelier"), async (req, res) => {
+  const resultat = schemaChambre.safeParse(req.body);
+
+  if (!resultat.success) {
+    return res.status(400).json({
+      erreur: "Corps mal formé",
+      details: resultat.error.issues.map((issue) => issue.message),
+    });
+  }
+
   const {
     numero,
     categorie,
@@ -303,26 +381,20 @@ app.patch(
   exigeRole("hotelier"),
   async (req, res) => {
     const id = Number(req.params.id);
-
     if (!Number.isInteger(id)) {
       return res.status(404).json({
         erreur: "Chambre introuvable",
       });
     }
-
-    const data = { ...req.body };
-
-    // Le client ne choisit jamais l'hôtel.
-    delete data.hotelId;
-
-    if (data.capacite !== undefined) {
-      data.capacite = Number(data.capacite);
+    const resultat = schemaModifChambre.safeParse(req.body);
+    if (!resultat.success) {
+      return res.status(400).json({
+        erreur: "Corps mal formé",
+        details: resultat.error.issues.map((issue) => issue.message),
+      });
     }
 
-    if (data.prixNuit !== undefined) {
-      data.prixNuit = Number(data.prixNuit);
-    }
-
+    const data = resultat.data;
     try {
       const chambre = await prisma.chambre.findFirst({
         where: {
@@ -424,13 +496,16 @@ app.patch(
   authentifier,
   exigeRole("voyageur"),
   async (req, res) => {
-    const { nom, prenom, telephone } = req.body ?? {};
+    const resultat = schemaModifProfil.safeParse(req.body);
 
-    const data = {};
+    if (!resultat.success) {
+      return res.status(400).json({
+        erreur: "Corps mal formé",
+        details: resultat.error.issues.map((issue) => issue.message),
+      });
+    }
 
-    if (nom !== undefined) data.nom = nom;
-    if (prenom !== undefined) data.prenom = prenom;
-    if (telephone !== undefined) data.telephone = telephone;
+    const data = resultat.data;
 
     try {
       const voyageur = await prisma.compte.update({
