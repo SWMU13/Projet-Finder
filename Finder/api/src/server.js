@@ -2,11 +2,95 @@ import "dotenv/config";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import express from "express";
+import bcrypt from "bcrypt";
+import jwt from "jsonwebtoken";
 import { PrismaClient } from "@prisma/client";
 
 const prisma = new PrismaClient();
 const app = express();
 app.use(express.json());
+
+const JWT_SECRET = process.env.JWT_SECRET ?? "finder-dev-secret-change-me";
+const revokedTokens = new Set();
+
+const comptePublic = {
+  id: true,
+  role: true,
+  email: true,
+  nom: true,
+  prenom: true,
+  hotelId: true,
+};
+
+const erreurValidation = (res, details) =>
+  res.status(400).json({ erreur: "Corps mal formé", details });
+
+const lireCompte = (body) => {
+  const {
+    email,
+    motDePasse,
+    nom,
+    prenom,
+    role = "voyageur",
+    hotelId,
+  } = body ?? {};
+  const details = [];
+  if (typeof email !== "string" || !email.includes("@"))
+    details.push("email invalide");
+  if (typeof motDePasse !== "string" || motDePasse.length < 8) {
+    details.push("motDePasse doit contenir au moins 8 caractères");
+  }
+  if (typeof nom !== "string" || nom.trim() === "")
+    details.push("nom obligatoire");
+  if (typeof prenom !== "string" || prenom.trim() === "")
+    details.push("prenom obligatoire");
+  if (!["voyageur", "hotelier"].includes(role)) details.push("role invalide");
+  if (role === "hotelier" && !Number.isInteger(Number(hotelId))) {
+    details.push("hotelId obligatoire pour un hotelier");
+  }
+  if (details.length > 0) return { details };
+  return {
+    compte: {
+      email: email.trim().toLowerCase(),
+      motDePasse,
+      nom: nom.trim(),
+      prenom: prenom.trim(),
+      role,
+      hotelId: hotelId == null ? null : Number(hotelId),
+    },
+  };
+};
+const authentifier = (req, res, next) => {
+  const authorization = req.get("authorization");
+  const [type, token] = authorization?.split(" ") ?? [];
+
+  if (type !== "Bearer" || !token) {
+    return res.status(401).json({
+      erreur: "Jeton requis ou invalide",
+    });
+  }
+
+  try {
+    req.user = jwt.verify(token, JWT_SECRET);
+    next();
+  } catch {
+    return res.status(401).json({
+      erreur: "Jeton requis ou invalide",
+    });
+  }
+};
+
+const exigeRole = (...roles) => {
+  return (req, res, next) => {
+    if (!roles.includes(req.user.role)) {
+      return res.status(403).json({
+        erreur: "Accès refusé",
+      });
+    }
+
+    next();
+  };
+};
 
 app.get("/health", (req, res) => res.json({ ok: true }));
 
@@ -87,4 +171,302 @@ app.get("/chambres", async (req, res) => {
   }
   const chambres = await prisma.chambre.findMany({ where: filter });
   res.json(chambres);
+});
+
+app.get("/reservations", async (req, res) => {
+  const { chambreId, dateDebut, dateFin } = req.query;
+  let filter = {};
+  if (chambreId) {
+    filter.chambreId = Number(chambreId);
+  }
+  if (dateDebut) {
+    filter.dateDebut = new Date(dateDebut);
+  }
+  if (dateFin) {
+    filter.dateFin = new Date(dateFin);
+  }
+  const reservation = await prisma.reservation.findMany({ where: filter });
+  res.json(reservation);
+});
+
+app.post("/auth/register", async (req, res) => {
+  const { email, motDePasse, nom, prenom } = req.body ?? {};
+  if (
+    typeof email !== "string" ||
+    typeof motDePasse !== "string" ||
+    typeof nom !== "string" ||
+    typeof prenom !== "string"
+  ) {
+    return erreurValidation(res, [
+      "email, motDePasse, nom et prenom sont obligatoires",
+    ]);
+  }
+  try {
+    const motDePasseClaire = await bcrypt.hash(motDePasse, 10);
+    const compteCree = await prisma.compte.create({
+      data: {
+        email: email.trim().toLowerCase(),
+        motDePasseClaire,
+        nom,
+        prenom,
+        role: "voyageur",
+        hotelId: null,
+      },
+      select: comptePublic,
+    });
+    return res.status(201).json(compteCree);
+  } catch (error) {
+    if (error.code === "P2002") {
+      return res.status(409).json({
+        erreur: "Email déjà utilisé",
+      });
+    }
+    return res.status(500).json({
+      erreur: "Erreur interne",
+    });
+  }
+});
+app.post("/auth/login", async (req, res) => {
+  const { email, motDePasse } = req.body ?? {};
+
+  if (typeof email !== "string" || typeof motDePasse !== "string") {
+    return erreurValidation(res, ["email et motDePasse sont obligatoires"]);
+  }
+  const compte = await prisma.compte.findUnique({
+    where: {
+      email: email.trim().toLowerCase(),
+    },
+  });
+  if (!compte || !(await bcrypt.compare(motDePasse, compte.motDePasseClaire))) {
+    return res.status(401).json({
+      erreur: "Identifiants invalides",
+    });
+  }
+  const token = jwt.sign(
+    { userId: compte.id, role: compte.role, hotelId: compte.hotelId },
+    JWT_SECRET,
+    {
+      expiresIn: "24h",
+    },
+  );
+  return res.json({
+    token,
+    compte: {
+      ...compte,
+      motDePasseClaire: undefined,
+    },
+  });
+});
+app.post("/auth/logout", authentifier, (req, res) => {
+  return res.status(204).end();
+});
+
+app.post("/chambres", authentifier, exigeRole("hotelier"), async (req, res) => {
+  const {
+    numero,
+    categorie,
+    capacite,
+    prixNuit,
+    description = "",
+    disponible = true,
+  } = req.body ?? {};
+
+  if (
+    typeof numero !== "string" ||
+    typeof categorie !== "string" ||
+    !Number.isInteger(Number(capacite)) ||
+    !Number.isInteger(Number(prixNuit))
+  ) {
+    return erreurValidation(res, [
+      "numero, categorie, capacite et prixNuit sont obligatoires",
+    ]);
+  }
+
+  const chambre = await prisma.chambre.create({
+    data: {
+      hotelId: req.user.hotelId,
+      numero,
+      categorie,
+      capacite: Number(capacite),
+      prixNuit: Number(prixNuit),
+      description,
+      disponible: Boolean(disponible),
+    },
+  });
+
+  return res.status(201).json(chambre);
+});
+
+app.patch(
+  "/chambres/:id",
+  authentifier,
+  exigeRole("hotelier"),
+  async (req, res) => {
+    const id = Number(req.params.id);
+
+    if (!Number.isInteger(id)) {
+      return res.status(404).json({
+        erreur: "Chambre introuvable",
+      });
+    }
+
+    const data = { ...req.body };
+
+    // Le client ne choisit jamais l'hôtel.
+    delete data.hotelId;
+
+    if (data.capacite !== undefined) {
+      data.capacite = Number(data.capacite);
+    }
+
+    if (data.prixNuit !== undefined) {
+      data.prixNuit = Number(data.prixNuit);
+    }
+
+    try {
+      const chambre = await prisma.chambre.findFirst({
+        where: {
+          id,
+          hotelId: req.user.hotelId,
+        },
+      });
+
+      if (!chambre) {
+        return res.status(404).json({
+          erreur: "Chambre introuvable",
+        });
+      }
+
+      const chambreModifiee = await prisma.chambre.update({
+        where: { id },
+        data,
+      });
+
+      return res.json(chambreModifiee);
+    } catch (error) {
+      return res.status(400).json({
+        erreur: "Corps mal formé",
+        details: ["données de chambre invalides"],
+      });
+    }
+  },
+);
+
+app.delete(
+  "/chambres/:id",
+  authentifier,
+  exigeRole("hotelier"),
+  async (req, res) => {
+    const id = Number(req.params.id);
+
+    if (!Number.isInteger(id)) {
+      return res.status(404).json({
+        erreur: "Chambre introuvable",
+      });
+    }
+
+    try {
+      const chambre = await prisma.chambre.findFirst({
+        where: {
+          id,
+          hotelId: req.user.hotelId,
+        },
+      });
+
+      if (!chambre) {
+        return res.status(404).json({
+          erreur: "Chambre introuvable",
+        });
+      }
+
+      await prisma.chambre.delete({
+        where: { id },
+      });
+
+      return res.status(204).end();
+    } catch (error) {
+      return res.status(409).json({
+        erreur: "Chambre liée à une réservation",
+      });
+    }
+  },
+);
+
+app.get(
+  "/voyageurs/me",
+  authentifier,
+  exigeRole("voyageur"),
+  async (req, res) => {
+    const moi = await prisma.compte.findUnique({
+      where: {
+        id: req.user.userId,
+      },
+      select: {
+        id: true,
+        email: true,
+        nom: true,
+        prenom: true,
+        telephone: true,
+      },
+    });
+
+    if (!moi) {
+      return res.status(404).json({
+        erreur: "Voyageur introuvable",
+      });
+    }
+
+    return res.json(moi);
+  },
+);
+app.patch(
+  "/voyageurs/me",
+  authentifier,
+  exigeRole("voyageur"),
+  async (req, res) => {
+    const { nom, prenom, telephone } = req.body ?? {};
+
+    const data = {};
+
+    if (nom !== undefined) data.nom = nom;
+    if (prenom !== undefined) data.prenom = prenom;
+    if (telephone !== undefined) data.telephone = telephone;
+
+    try {
+      const voyageur = await prisma.compte.update({
+        where: {
+          id: req.user.userId,
+        },
+        data,
+        select: {
+          id: true,
+          email: true,
+          nom: true,
+          prenom: true,
+          telephone: true,
+        },
+      });
+
+      return res.json(voyageur);
+    } catch (error) {
+      if (error.code === "P2025") {
+        return res.status(404).json({
+          erreur: "Voyageur introuvable",
+        });
+      }
+
+      return res.status(400).json({
+        erreur: "Corps mal formé",
+      });
+    }
+  },
+);
+
+app.use((error, req, res, next) => {
+  if (error instanceof SyntaxError && error.status === 400 && "body" in error) {
+    return res
+      .status(400)
+      .json({ erreur: "Corps mal formé", details: ["JSON invalide"] });
+  }
+  next(error);
 });
