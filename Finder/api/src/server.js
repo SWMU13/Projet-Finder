@@ -137,14 +137,6 @@ app.get("/hotels/:id", (req, res) => {
   res.json(hotel);
 });
 
-//app.get("/chambres", (req, res) => res.json(chambres));
-
-/*app.get("/chambres/:id", (req, res) => {
-  const chambre = chambres.find((c) => c.id === parseInt(req.params.id));
-  if (!chambre) return res.status(404).json({ error: "Chambre not found" });
-  res.json(chambre);
-});*/
-
 app.get("/hotels/:id/chambres", async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id)) {
@@ -165,21 +157,59 @@ app.get("/hotels/:id/chambres", async (req, res) => {
 });
 
 app.get("/chambres", async (req, res) => {
-  const { capacite, categorie, hotel, prix_nuit } = req.query;
-  let filter = {};
-  if (capacite) {
+  const { capacite, categorie, hotel, prix_max, prix_nuit } = req.query;
+
+  const categoriesValides = ["simple", "double", "familiale", "suite"];
+  if (categorie && !categoriesValides.includes(categorie)) {
+    return res.status(400).json({
+      erreurs: ["categorie doit être une valeur valide"],
+    });
+  }
+  if (capacite !== undefined && isNaN(Number(capacite))) {
+    return res.status(400).json({
+      erreurs: ["capacite doit être un nombre"],
+    });
+  }
+
+  if (prix_max !== undefined && isNaN(Number(prix_max))) {
+    return res.status(400).json({
+      erreurs: ["prix_max doit être un nombre"],
+    });
+  }
+  if (hotel !== undefined && isNaN(Number(hotel))) {
+    return res.status(400).json({
+      erreurs: ["hotel doit être un nombre"],
+    });
+  }
+
+  if (prix_nuit !== undefined && isNaN(Number(prix_nuit))) {
+    return res.status(400).json({
+      erreurs: ["prix_nuit doit être un nombre"],
+    });
+  }
+  const filter = {};
+  if (capacite !== undefined) {
     filter.capacite = Number(capacite);
   }
-  if (categorie) {
+  if (categorie !== undefined) {
     filter.categorie = categorie;
   }
-  if (hotel) {
+  if (hotel !== undefined) {
     filter.hotelId = Number(hotel);
   }
-  if (prix_nuit) {
+  if (prix_max !== undefined) {
+    filter.prixNuit = {
+      lte: Number(prix_max),
+    };
+  }
+  if (prix_nuit !== undefined) {
     filter.prixNuit = Number(prix_nuit);
   }
-  const chambres = await prisma.chambre.findMany({ where: filter });
+
+  const chambres = await prisma.chambre.findMany({
+    where: filter,
+  });
+
   res.json(chambres);
 });
 
@@ -325,11 +355,9 @@ app.post("/auth/refresh", (req, res) => {
     });
   }
 });
-
 app.post("/auth/logout", authentifier, (req, res) => {
   return res.status(204).end();
 });
-
 app.post("/chambres", authentifier, exigeRole("hotelier"), async (req, res) => {
   const resultat = schemaChambre.safeParse(req.body);
 
@@ -339,7 +367,6 @@ app.post("/chambres", authentifier, exigeRole("hotelier"), async (req, res) => {
       details: resultat.error.issues.map((issue) => issue.message),
     });
   }
-
   const {
     numero,
     categorie,
@@ -348,7 +375,6 @@ app.post("/chambres", authentifier, exigeRole("hotelier"), async (req, res) => {
     description = "",
     disponible = true,
   } = req.body ?? {};
-
   if (
     typeof numero !== "string" ||
     typeof categorie !== "string" ||
@@ -359,7 +385,6 @@ app.post("/chambres", authentifier, exigeRole("hotelier"), async (req, res) => {
       "numero, categorie, capacite et prixNuit sont obligatoires",
     ]);
   }
-
   const chambre = await prisma.chambre.create({
     data: {
       hotelId: req.user.hotelId,
@@ -371,10 +396,8 @@ app.post("/chambres", authentifier, exigeRole("hotelier"), async (req, res) => {
       disponible: Boolean(disponible),
     },
   });
-
   return res.status(201).json(chambre);
 });
-
 app.patch(
   "/chambres/:id",
   authentifier,
@@ -393,19 +416,21 @@ app.patch(
         details: resultat.error.issues.map((issue) => issue.message),
       });
     }
-
     const data = resultat.data;
     try {
       const chambre = await prisma.chambre.findFirst({
         where: {
           id,
-          hotelId: req.user.hotelId,
         },
       });
-
       if (!chambre) {
         return res.status(404).json({
           erreur: "Chambre introuvable",
+        });
+      }
+      if (chambre.hotelId !== req.user.hotelId) {
+        return res.status(403).json({
+          erreur: "Accès interdit",
         });
       }
 
@@ -413,7 +438,6 @@ app.patch(
         where: { id },
         data,
       });
-
       return res.json(chambreModifiee);
     } catch (error) {
       return res.status(400).json({
@@ -423,38 +447,36 @@ app.patch(
     }
   },
 );
-
 app.delete(
   "/chambres/:id",
   authentifier,
   exigeRole("hotelier"),
   async (req, res) => {
     const id = Number(req.params.id);
-
     if (!Number.isInteger(id)) {
       return res.status(404).json({
         erreur: "Chambre introuvable",
       });
     }
-
     try {
       const chambre = await prisma.chambre.findFirst({
         where: {
           id,
-          hotelId: req.user.hotelId,
         },
       });
-
       if (!chambre) {
         return res.status(404).json({
           erreur: "Chambre introuvable",
         });
       }
-
+      if (chambre.hotelId !== req.user.hotelId) {
+        return res.status(403).json({
+          erreur: "Accès interdit",
+        });
+      }
       await prisma.chambre.delete({
         where: { id },
       });
-
       return res.status(204).end();
     } catch (error) {
       return res.status(409).json({
@@ -463,7 +485,6 @@ app.delete(
     }
   },
 );
-
 app.get(
   "/voyageurs/me",
   authentifier,
@@ -481,13 +502,11 @@ app.get(
         telephone: true,
       },
     });
-
     if (!moi) {
       return res.status(404).json({
         erreur: "Voyageur introuvable",
       });
     }
-
     return res.json(moi);
   },
 );
@@ -497,16 +516,13 @@ app.patch(
   exigeRole("voyageur"),
   async (req, res) => {
     const resultat = schemaModifProfil.safeParse(req.body);
-
     if (!resultat.success) {
       return res.status(400).json({
         erreur: "Corps mal formé",
         details: resultat.error.issues.map((issue) => issue.message),
       });
     }
-
     const data = resultat.data;
-
     try {
       const voyageur = await prisma.compte.update({
         where: {
@@ -521,7 +537,6 @@ app.patch(
           telephone: true,
         },
       });
-
       return res.json(voyageur);
     } catch (error) {
       if (error.code === "P2025") {
@@ -529,14 +544,12 @@ app.patch(
           erreur: "Voyageur introuvable",
         });
       }
-
       return res.status(400).json({
         erreur: "Corps mal formé",
       });
     }
   },
 );
-
 app.use((error, req, res, next) => {
   if (error instanceof SyntaxError && error.status === 400 && "body" in error) {
     return res
