@@ -37,3 +37,11 @@ export const schemaFiltresChambres = z.object({
 
   prix_max: z.coerce.number().nonnegative().optional(),
 });
+
+export const schemaReservation = z.object({
+  chambreId: z.number(),
+  dateArrivee: z.string(),
+  dateDepart: z.string(),
+  nbPersonnes: z.number(),
+  demandeSpeciale: z.string(),
+});

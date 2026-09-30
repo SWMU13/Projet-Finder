@@ -13,6 +13,7 @@ import {
   schemaChambre,
   schemaModifChambre,
   schemaModifProfil,
+  schemaReservation,
 } from "./schemas.js";
 
 const prisma = new PrismaClient();
@@ -128,7 +129,7 @@ const reservations = JSON.parse(
     "utf8",
   ),
 );
-
+////////////////////////////////////////////////////////////////////////////Hotels////////////////////////////////////////////////////////////////////////////////////////
 app.get("/hotels", (req, res) => res.json(hotels));
 
 app.get("/hotels/:id", (req, res) => {
@@ -155,7 +156,7 @@ app.get("/hotels/:id/chambres", async (req, res) => {
   });
   res.json(chambres);
 });
-
+/////////////////////////////////////////////////////////////////////////////Chambres////////////////////////////////////////////////////////////////////////////////////////
 app.get("/chambres", async (req, res) => {
   const { capacite, categorie, hotel, prix_max, prix_nuit } = req.query;
 
@@ -170,7 +171,6 @@ app.get("/chambres", async (req, res) => {
       erreurs: ["capacite doit être un nombre"],
     });
   }
-
   if (prix_max !== undefined && isNaN(Number(prix_max))) {
     return res.status(400).json({
       erreurs: ["prix_max doit être un nombre"],
@@ -181,7 +181,6 @@ app.get("/chambres", async (req, res) => {
       erreurs: ["hotel doit être un nombre"],
     });
   }
-
   if (prix_nuit !== undefined && isNaN(Number(prix_nuit))) {
     return res.status(400).json({
       erreurs: ["prix_nuit doit être un nombre"],
@@ -205,14 +204,12 @@ app.get("/chambres", async (req, res) => {
   if (prix_nuit !== undefined) {
     filter.prixNuit = Number(prix_nuit);
   }
-
   const chambres = await prisma.chambre.findMany({
     where: filter,
   });
-
   res.json(chambres);
 });
-
+/////////////////////////////////////////////////////////////////////////////Reservations////////////////////////////////////////////////////////////////////////////////////////
 app.get("/reservations", async (req, res) => {
   const { chambreId, dateDebut, dateFin } = req.query;
   let filter = {};
@@ -228,46 +225,202 @@ app.get("/reservations", async (req, res) => {
   const reservation = await prisma.reservation.findMany({ where: filter });
   res.json(reservation);
 });
-app.post("/auth/register", async (req, res) => {
-  const resultat = schemaInscription.safeParse(req.body);
 
-  if (!resultat.success) {
-    return res.status(400).json({
-      erreur: "Corps mal formé",
-      details: resultat.error.issues.map((issue) => issue.message),
-    });
-  }
-
-  const { email, motDePasse, nom, prenom } = resultat.data;
-
-  try {
-    const motDePasseClaire = await bcrypt.hash(motDePasse, 10);
-
-    const compteCree = await prisma.compte.create({
-      data: {
-        email: email.trim().toLowerCase(),
-        motDePasseClaire,
-        nom: nom.trim(),
-        prenom: prenom.trim(),
-        role: "voyageur",
-        hotelId: null,
+//////////////////////////////////////////////////////////////////////////// authentifier reservation////////////////////////////////////////////////////////////////////////////////////
+app.get(
+  "/reservations/mine",
+  authentifier,
+  exigeRole("voyageur"),
+  async (req, res) => {
+    const reservations = await prisma.reservation.findMany({
+      where: {
+        compteId: req.user.userId,
       },
-      select: comptePublic,
+      include: {
+        chambre: true,
+      },
     });
 
-    return res.status(201).json(compteCree);
-  } catch (error) {
-    if (error.code === "P2002") {
+    res.json(reservations);
+  },
+);
+
+app.get(
+  "/reservations/received",
+  authentifier,
+  exigeRole("hotelier"),
+  async (req, res) => {
+    const reservations = await prisma.reservation.findMany({
+      where: {
+        chambre: {
+          hotelId: req.user.hotelId,
+        },
+      },
+      include: {
+        chambre: true,
+      },
+    });
+
+    res.json(reservations);
+  },
+);
+
+const TRANSITIONS_AUTORISEES = {
+  en_attente: ["confirmee", "refusee"],
+  confirmee: [],
+  refusee: [],
+  annulee: [],
+};
+
+function transitionValide(statutActuel, statutVoulu) {
+  return (TRANSITIONS_AUTORISEES[statutActuel] || []).includes(statutVoulu);
+}
+
+app.patch(
+  "/reservations/:id",
+  authentifier,
+  exigeRole("hotelier"),
+  async (req, res) => {
+    const id = Number(req.params.id);
+    const reservation = await prisma.reservation.findUnique({
+      where: { id },
+      include: {
+        chambre: true,
+      },
+    });
+    if (!reservation) {
+      return res.status(404).json({
+        erreur: "Réservation introuvable",
+      });
+    }
+    if (reservation.chambre.hotelId !== req.user.hotelId) {
+      return res.status(403).json({
+        erreur: "Accès refusé",
+      });
+    }
+    if (!transitionValide(reservation.statut, req.body.statut)) {
       return res.status(409).json({
-        erreur: "Email déjà utilisé",
+        erreur: `Passage de ${reservation.statut} à ${req.body.statut} interdit`,
+      });
+    }
+    const misAJour = await prisma.reservation.update({
+      where: { id },
+      data: {
+        statut: req.body.statut,
+      },
+    });
+
+    return res.json(misAJour);
+  },
+);
+
+((app.post(
+  "/reservations",
+  authentifier,
+  exigeRole("voyageur"),
+  async (req, res) => {
+    const resultat = schemaReservation.safeParse(req.body);
+
+    if (!resultat.success) {
+      return res.status(400).json({
+        erreur: "Corps mal formé",
+        details: resultat.error.issues.map((issue) => issue.message),
       });
     }
 
-    return res.status(500).json({
-      erreur: "Erreur interne",
+    const { chambreId, dateArrivee, dateDepart, nbPersonnes, demandeSpeciale } =
+      resultat.data;
+
+    const reservation = await prisma.reservation.create({
+      data: {
+        compteId: req.user.userId,
+        chambreId,
+        dateArrivee: new Date(dateArrivee),
+        dateDepart: new Date(dateDepart),
+        nbPersonnes,
+        demandeSpeciale,
+        statut: "en_attente",
+      },
     });
-  }
-});
+
+    return res.status(201).json(reservation);
+  },
+),
+app.delete(
+  "/reservations/:id",
+  authentifier,
+  exigeRole("voyageur"),
+  async (req, res) => {
+    const id = Number(req.params.id);
+    const reservation = await prisma.reservation.findUnique({
+      where: { id },
+    });
+    if (!reservation) {
+      return res.status(404).json({
+        erreur: "Réservation introuvable",
+      });
+    }
+    if (reservation.compteId !== req.user.userId) {
+      return res.status(403).json({
+        erreur: "Accès refusé",
+      });
+    }
+    if (!transitionValide(reservation.statut, "annulee")) {
+      return res.status(409).json({
+        erreur: `Passage de ${reservation.statut} à annulee interdit`,
+      });
+    }
+
+    const reservationAnnulee = await prisma.reservation.update({
+      where: { id },
+      data: {
+        statut: "annulee",
+      },
+    });
+    return res.status(200).json(reservationAnnulee);
+  },
+)),
+  //////////////////////////////////////////////////////////////////////////////////authentification et gestion des comptes////////////////////////////////////////////////////////////////////////////////////////
+  app.post("/auth/register", async (req, res) => {
+    const resultat = schemaInscription.safeParse(req.body);
+
+    if (!resultat.success) {
+      return res.status(400).json({
+        erreur: "Corps mal formé",
+        details: resultat.error.issues.map((issue) => issue.message),
+      });
+    }
+
+    const { email, motDePasse, nom, prenom } = resultat.data;
+
+    try {
+      const motDePasseClaire = await bcrypt.hash(motDePasse, 10);
+
+      const compteCree = await prisma.compte.create({
+        data: {
+          email: email.trim().toLowerCase(),
+          motDePasseClaire,
+          nom: nom.trim(),
+          prenom: prenom.trim(),
+          role: "voyageur",
+          hotelId: null,
+        },
+        select: comptePublic,
+      });
+
+      return res.status(201).json(compteCree);
+    } catch (error) {
+      if (error.code === "P2002") {
+        return res.status(409).json({
+          erreur: "Email déjà utilisé",
+        });
+      }
+
+      return res.status(500).json({
+        erreur: "Erreur interne",
+      });
+    }
+  }));
 
 app.post("/auth/login", async (req, res) => {
   const resultat = schemaConnexion.safeParse(req.body);
