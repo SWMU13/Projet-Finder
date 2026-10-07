@@ -6,6 +6,8 @@ import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import { PrismaClient } from "@prisma/client";
 import cookieParser from "cookie-parser";
+import swaggerJsdoc from "swagger-jsdoc";
+import swaggerUi from "swagger-ui-express";
 import { z } from "zod";
 import {
   schemaInscription,
@@ -35,6 +37,21 @@ const comptePublic = {
 
 const erreurValidation = (res, details) =>
   res.status(400).json({ erreur: "Corps mal formé", details });
+////////Swagger/////////////////////////////////////////////////////////
+const spec = swaggerJsdoc({
+  definition: {
+    openapi: "3.0.0",
+    info: { title: "Mon API", version: "1.0.0" },
+    components: {
+      securitySchemes: {
+        bearerAuth: { type: "http", scheme: "bearer", bearerFormat: "JWT" },
+      },
+    },
+  },
+  apis: ["./src/server.js"],
+  tags: ["Hotels", "Chambres", "Reservations", "Authentification", "Comptes"],
+});
+app.use("/docs", swaggerUi.serve, swaggerUi.setup(spec));
 
 const lireCompte = (body) => {
   const {
@@ -130,14 +147,68 @@ const reservations = JSON.parse(
   ),
 );
 ////////////////////////////////////////////////////////////////////////////Hotels////////////////////////////////////////////////////////////////////////////////////////
+
+/*app.patch(
+  "/livres/:id",
+  authentifier,
+  valider(schemaModifLivre),
+  modifierLivre,
+);*/
+
+/**
+ * @openapi
+ * /hotels:
+ *   get:
+ *     summary: Récupérer la liste des hôtels
+ *     tags: [Hotels]
+ *     responses:
+ *       200:
+ *         description: Liste des hôtels
+ */
 app.get("/hotels", (req, res) => res.json(hotels));
 
+/**
+ * @openapi
+ * /hotels/{id}:
+ *   get:
+ *     summary: Récupérer un hôtel par son identifiant
+ *     tags: [Hotels]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *     responses:
+ *       200:
+ *         description: Hôtel trouvé
+ *       404:
+ *         description: Aucun hôtel avec cet identifiant
+ */
 app.get("/hotels/:id", (req, res) => {
   const hotel = hotels.find((h) => h.id === parseInt(req.params.id));
   if (!hotel) return res.status(404).json({ error: "Hotel not found" });
   res.json(hotel);
 });
-
+/**
+ * @openapi
+ * /hotels/{id}/chambres:
+ *   get:
+ *     summary: Récupérer les chambres d'un hôtel
+ *     tags: [Hotels]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         description: Identifiant de l'hôtel
+ *         schema:
+ *           type: integer
+ *     responses:
+ *       200:
+ *         description: Liste des chambres de l'hôtel
+ *       404:
+ *         description: Hôtel introuvable
+ */
 app.get("/hotels/:id/chambres", async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id)) {
@@ -157,6 +228,56 @@ app.get("/hotels/:id/chambres", async (req, res) => {
   res.json(chambres);
 });
 /////////////////////////////////////////////////////////////////////////////Chambres////////////////////////////////////////////////////////////////////////////////////////
+
+/**
+ * @openapi
+ * /chambres:
+ *   get:
+ *     summary: Récupérer la liste des chambres
+ *     tags:
+ *       - Chambres
+ *     parameters:
+ *       - in: query
+ *         name: capacite
+ *         required: false
+ *         description: Capacité de la chambre
+ *         schema:
+ *           type: integer
+ *       - in: query
+ *         name: categorie
+ *         required: false
+ *         description: Catégorie de la chambre
+ *         schema:
+ *           type: string
+ *           enum:
+ *             - simple
+ *             - double
+ *             - familiale
+ *             - suite
+ *       - in: query
+ *         name: hotel
+ *         required: false
+ *         description: Identifiant de l'hôtel
+ *         schema:
+ *           type: integer
+ *       - in: query
+ *         name: prix_max
+ *         required: false
+ *         description: Prix maximum par nuit
+ *         schema:
+ *           type: number
+ *       - in: query
+ *         name: prix_nuit
+ *         required: false
+ *         description: Prix exact par nuit
+ *         schema:
+ *           type: number
+ *     responses:
+ *       200:
+ *         description: Liste des chambres
+ *       400:
+ *         description: Paramètre invalide
+ */
 app.get("/chambres", async (req, res) => {
   const { capacite, categorie, hotel, prix_max, prix_nuit } = req.query;
 
@@ -210,6 +331,41 @@ app.get("/chambres", async (req, res) => {
   res.json(chambres);
 });
 /////////////////////////////////////////////////////////////////////////////Reservations////////////////////////////////////////////////////////////////////////////////////////
+
+/**
+ * @openapi
+ * /reservations:
+ *   get:
+ *     summary: Récupérer la liste des réservations
+ *     tags:
+ *       - Reservations
+ *     parameters:
+ *       - in: query
+ *         name: chambreId
+ *         required: false
+ *         description: Identifiant de la chambre
+ *         schema:
+ *           type: integer
+ *       - in: query
+ *         name: dateDebut
+ *         required: false
+ *         description: Date de début de la période
+ *         schema:
+ *           type: string
+ *           format: date
+ *       - in: query
+ *         name: dateFin
+ *         required: false
+ *         description: Date de fin de la période
+ *         schema:
+ *           type: string
+ *           format: date
+ *     responses:
+ *       200:
+ *         description: Liste des réservations
+ *       400:
+ *         description: Paramètre invalide
+ */
 app.get("/reservations", async (req, res) => {
   const { chambreId, dateDebut, dateFin } = req.query;
   let filter = {};
@@ -227,6 +383,21 @@ app.get("/reservations", async (req, res) => {
 });
 
 //////////////////////////////////////////////////////////////////////////// authentifier reservation////////////////////////////////////////////////////////////////////////////////////
+/**
+ * @openapi
+ * /reservations/mine:
+ *   get:
+ *     summary: Récupérer les réservations de l'utilisateur connecté
+ *     security:
+ *       - bearerAuth: []
+ *     tags:
+ *       - Reservations
+ *     responses:
+ *       200:
+ *         description: Liste des réservations de l'utilisateur
+ *       401:
+ *         description: Utilisateur non authentifié
+ */
 app.get(
   "/reservations/mine",
   authentifier,
@@ -245,6 +416,21 @@ app.get(
   },
 );
 
+/**
+ * @openapi
+ * /reservations/received:
+ *   get:
+ *     summary: Récupérer les réservations de l'hotel
+ *     security:
+ *       - bearerAuth: []
+ *     tags:
+ *       - Reservations
+ *     responses:
+ *       200:
+ *         description: Liste des réservations de l'hotel
+ *       401:
+ *         description: hotelier non authentifié
+ */
 app.get(
   "/reservations/received",
   authentifier,
@@ -275,7 +461,34 @@ const TRANSITIONS_AUTORISEES = {
 function transitionValide(statutActuel, statutVoulu) {
   return (TRANSITIONS_AUTORISEES[statutActuel] || []).includes(statutVoulu);
 }
-
+/**
+ * @openapi
+ * /reservations/{id}:
+ *   patch:
+ *     summary: Mettre à jour une réservation par son identifiant
+ *     tags:
+ *       - Reservations
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         description: Identifiant de la réservation
+ *         schema:
+ *           type: integer
+ *     responses:
+ *       200:
+ *         description: Réservation mise à jour
+ *       401:
+ *         description: Utilisateur non authentifié
+ *       403:
+ *         description: Accès refusé
+ *       404:
+ *         description: Aucune réservation avec cet identifiant
+ *       409:
+ *         description: Transition de statut interdite
+ */
 app.patch(
   "/reservations/:id",
   authentifier,
@@ -314,6 +527,29 @@ app.patch(
   },
 );
 
+/**
+ * @openapi
+ * /reservations/{id}:
+ *   post:
+ *     summary:
+ *       - Creation d'une réservation
+ *     tags:
+ *       - Reservations
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Réservation créée
+ *       201:
+ *         description: Réservation créée avec succès
+ *       400:
+ *         description: Corps mal formé
+ *       401:
+ *         description: Utilisateur non authentifié
+ *       403:
+ *         description: Accès refusé
+ *
+ */
 ((app.post(
   "/reservations",
   authentifier,
@@ -346,6 +582,36 @@ app.patch(
     return res.status(201).json(reservation);
   },
 ),
+/**
+ * @openapi
+ * /reservations/{id}:
+ *   delete:
+ *     summary:
+ *       - Suppression d'une réservation
+ *     tags:
+ *       - Reservations
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         description: Identifiant de la réservation
+ *         schema:
+ *           type: integer
+ *     responses:
+ *       200:
+ *         description: Réservation supprimée
+ *       401:
+ *         description: Utilisateur non authentifié
+ *       403:
+ *         description: Accès refusé
+ *       404:
+ *         description: Aucune réservation avec cet identifiant
+ *       409:
+ *         description: Transition non valide
+ *
+ */
 app.delete(
   "/reservations/:id",
   authentifier,
@@ -381,6 +647,50 @@ app.delete(
   },
 )),
   //////////////////////////////////////////////////////////////////////////////////authentification et gestion des comptes////////////////////////////////////////////////////////////////////////////////////////
+
+  /**
+   * @openapi
+   * /auth/register:
+   *   post:
+   *     summary: Créer un compte voyageur
+   *     tags:
+   *       - Authentification
+   *     requestBody:
+   *       required: true
+   *       content:
+   *         application/json:
+   *           schema:
+   *             type: object
+   *             required:
+   *               - email
+   *               - motDePasse
+   *               - nom
+   *               - prenom
+   *             properties:
+   *               email:
+   *                 type: string
+   *                 format: email
+   *                 example: jean.dupont@example.com
+   *               motDePasse:
+   *                 type: string
+   *                 format: password
+   *                 example: MotDePasse123!
+   *               nom:
+   *                 type: string
+   *                 example: Dupont
+   *               prenom:
+   *                 type: string
+   *                 example: Jean
+   *     responses:
+   *       201:
+   *         description: Compte créé avec succès
+   *       400:
+   *         description: Corps de la requête mal formé
+   *       409:
+   *         description: Email déjà utilisé
+   *       500:
+   *         description: Erreur interne du serveur
+   */
   app.post("/auth/register", async (req, res) => {
     const resultat = schemaInscription.safeParse(req.body);
 
@@ -421,6 +731,51 @@ app.delete(
       });
     }
   }));
+
+/**
+ * @openapi
+ * /auth/login:
+ *   post:
+ *     summary: Authentifier un utilisateur
+ *     tags:
+ *       - Authentification
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - email
+ *               - motDePasse
+ *             properties:
+ *               email:
+ *                 type: string
+ *                 format: email
+ *                 example: ravel@amor.example
+ *               motDePasse:
+ *                 type: string
+ *                 format: password
+ *                 example: Amor-2026!
+ *     responses:
+ *       200:
+ *         description: Connexion réussie
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 token:
+ *                   type: string
+ *                   description: Token JWT d'accès
+ *                 compte:
+ *                   type: object
+ *                   description: Informations du compte connecté
+ *       400:
+ *         description: Corps de la requête mal formé
+ *       401:
+ *         description: Identifiants invalides
+ */
 
 app.post("/auth/login", async (req, res) => {
   const resultat = schemaConnexion.safeParse(req.body);
@@ -477,6 +832,30 @@ app.post("/auth/login", async (req, res) => {
     },
   });
 });
+
+/**
+ * @openapi
+ * /auth/refresh:
+ *   post:
+ *     summary: Générer un nouveau token d'accès
+ *     tags:
+ *       - Authentification
+ *     responses:
+ *       200:
+ *         description: Nouveau token d'accès généré
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 token:
+ *                   type: string
+ *                   description: Nouveau token JWT d'accès
+ *                   example: eyJhbGciOiJIUzI1NiIs...
+ *       401:
+ *         description: Refresh token absent, invalide ou expiré
+ */
+
 app.post("/auth/refresh", (req, res) => {
   const refreshToken = req.cookies.refresh;
 
@@ -508,6 +887,21 @@ app.post("/auth/refresh", (req, res) => {
     });
   }
 });
+/**
+ * @openapi
+ * /auth/logout:
+ *   post:
+ *     summary: Déconnecter l'utilisateur
+ *     tags:
+ *       - Authentification
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       204:
+ *         description: Déconnexion réussie
+ *       401:
+ *         description: Utilisateur non authentifié
+ */
 app.post("/auth/logout", authentifier, (req, res) => {
   return res.status(204).end();
 });
@@ -551,6 +945,64 @@ app.post("/chambres", authentifier, exigeRole("hotelier"), async (req, res) => {
   });
   return res.status(201).json(chambre);
 });
+/**
+ * @openapi
+ * /chambres/{id}:
+ *   patch:
+ *     summary: Modifier une chambre par son identifiant
+ *     tags:
+ *       - Chambres
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         description: Identifiant de la chambre
+ *         schema:
+ *           type: integer
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               numero:
+ *                 type: string
+ *                 example: "101"
+ *               categorie:
+ *                 type: string
+ *                 enum:
+ *                   - simple
+ *                   - double
+ *                   - familiale
+ *                   - suite
+ *                 example: double
+ *               capacite:
+ *                 type: integer
+ *                 example: 2
+ *               prixNuit:
+ *                 type: integer
+ *                 example: 90
+ *               description:
+ *                 type: string
+ *                 example: Chambre double rénovée
+ *               disponible:
+ *                 type: boolean
+ *                 example: true
+ *     responses:
+ *       200:
+ *         description: Chambre modifiée avec succès
+ *       400:
+ *         description: Corps de la requête mal formé ou données invalides
+ *       401:
+ *         description: Utilisateur non authentifié
+ *       403:
+ *         description: Accès interdit, la chambre n'appartient pas à l'hôtel de l'utilisateur
+ *       404:
+ *         description: Chambre introuvable
+ */
 app.patch(
   "/chambres/:id",
   authentifier,
@@ -600,6 +1052,35 @@ app.patch(
     }
   },
 );
+
+/**
+ * @openapi
+ * /chambres/{id}:
+ *   delete:
+ *     summary: Supprimer une chambre par son identifiant
+ *     tags:
+ *       - Chambres
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         description: Identifiant de la chambre
+ *         schema:
+ *           type: integer
+ *     responses:
+ *       204:
+ *         description: Chambre supprimée avec succès
+ *       401:
+ *         description: Utilisateur non authentifié
+ *       403:
+ *         description: Accès interdit, la chambre n'appartient pas à l'hôtel de l'utilisateur
+ *       404:
+ *         description: Chambre introuvable
+ *       409:
+ *         description: La chambre est liée à une réservation
+ */
 app.delete(
   "/chambres/:id",
   authentifier,
@@ -638,6 +1119,46 @@ app.delete(
     }
   },
 );
+/**
+ * @openapi
+ * /voyageurs/me:
+ *   get:
+ *     summary: Récupérer le profil du voyageur connecté
+ *     tags:
+ *       - Comptes
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Profil du voyageur connecté
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 id:
+ *                   type: integer
+ *                   example: 1
+ *                 email:
+ *                   type: string
+ *                   format: email
+ *                   example: jean.dupont@example.com
+ *                 nom:
+ *                   type: string
+ *                   example: Dupont
+ *                 prenom:
+ *                   type: string
+ *                   example: Jean
+ *                 telephone:
+ *                   type: string
+ *                   example: "0612345678"
+ *       401:
+ *         description: Utilisateur non authentifié
+ *       403:
+ *         description: Accès réservé aux voyageurs
+ *       404:
+ *         description: Voyageur introuvable
+ */
 app.get(
   "/voyageurs/me",
   authentifier,
@@ -663,6 +1184,65 @@ app.get(
     return res.json(moi);
   },
 );
+
+/**
+ * @openapi
+ * /voyageurs/me:
+ *   patch:
+ *     summary: Modifier le profil du voyageur connecté
+ *     tags:
+ *       - Comptes
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               nom:
+ *                 type: string
+ *                 example: Dupont
+ *               prenom:
+ *                 type: string
+ *                 example: Jean
+ *               telephone:
+ *                 type: string
+ *                 example: "0612345678"
+ *     responses:
+ *       200:
+ *         description: Profil du voyageur modifié avec succès
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 id:
+ *                   type: integer
+ *                   example: 1
+ *                 email:
+ *                   type: string
+ *                   format: email
+ *                   example: jean.dupont@example.com
+ *                 nom:
+ *                   type: string
+ *                   example: Dupont
+ *                 prenom:
+ *                   type: string
+ *                   example: Jean
+ *                 telephone:
+ *                   type: string
+ *                   example: "0612345678"
+ *       400:
+ *         description: Corps de la requête mal formé
+ *       401:
+ *         description: Utilisateur non authentifié
+ *       403:
+ *         description: Accès réservé aux voyageurs
+ *       404:
+ *         description: Voyageur introuvable
+ */
 app.patch(
   "/voyageurs/me",
   authentifier,
