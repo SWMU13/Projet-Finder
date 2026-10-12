@@ -16,9 +16,9 @@ async function main() {
   const reservation = lire("reservations.json");
   const hotel = lire("hotels.json");
 
+  await prisma.reservation.deleteMany();
   await prisma.chambre.deleteMany();
   await prisma.compte.deleteMany();
-  await prisma.reservation.deleteMany();
   await prisma.hotel.deleteMany();
 
   await prisma.hotel.createMany({
