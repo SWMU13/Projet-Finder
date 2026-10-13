@@ -34,17 +34,37 @@ describe("API Chambres", () => {
     expect(res.body[0]).toHaveProperty("prixNuit");
   });
 
-  it("2 - recherche les chambres avec un prix maximum", async () => {
-    const res = await request(app).get("/chambres").query({
+  it("2 - recherche les chambres par prix et disponibilité", async () => {
+    const prix = await request(app).get("/chambres").query({
       prix_max: 100,
     });
 
-    expect(res.status).toBe(200);
-    expect(Array.isArray(res.body)).toBe(true);
+    expect(prix.status).toBe(200);
+    expect(Array.isArray(prix.body)).toBe(true);
 
-    for (const chambre of res.body) {
+    for (const chambre of prix.body) {
       expect(Number(chambre.prixNuit)).toBeLessThanOrEqual(100);
     }
+
+    const premierePeriode = await request(app).get("/chambres").query({
+      date_debut: "2026-10-10",
+      date_fin: "2026-10-12",
+    });
+
+    expect(premierePeriode.status).toBe(200);
+    expect(premierePeriode.body).toHaveLength(31);
+    expect(premierePeriode.body.some((chambre) => chambre.id === 4)).toBe(
+      false,
+    );
+
+    const secondePeriode = await request(app).get("/chambres").query({
+      date_debut: "2026-10-11",
+      date_fin: "2026-10-13",
+    });
+
+    expect(secondePeriode.status).toBe(200);
+    expect(secondePeriode.body).toHaveLength(32);
+    expect(secondePeriode.body.some((chambre) => chambre.id === 4)).toBe(true);
   });
 
   it("3 - refuse la création d'une chambre sans authentification", async () => {

@@ -28,4 +28,8 @@ const spec = swaggerJsdoc({
 });
 app.use("/docs", swaggerUi.serve, swaggerUi.setup(spec));
 
+app.get("/health", (req, res) => {
+  res.status(200).json({ status: "ok" });
+});
+
 export default app;

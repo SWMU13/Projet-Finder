@@ -63,7 +63,15 @@ const router = Router();
  *         description: Paramètres de recherche invalides
  */
 router.get("/", async (req, res) => {
-  const { capacite, categorie, hotel, prix_max, prix_nuit } = req.query;
+  const {
+    capacite,
+    categorie,
+    hotel,
+    prix_max,
+    prix_nuit,
+    date_debut,
+    date_fin,
+  } = req.query;
 
   const categoriesValides = ["simple", "double", "familiale", "suite"];
 
@@ -73,6 +81,26 @@ router.get("/", async (req, res) => {
     });
   }
 
+  if ((date_debut && !date_fin) || (!date_debut && date_fin)) {
+    return res.status(400).json({
+      erreurs: ["date_debut et date_fin doivent être renseignées ensemble"],
+    });
+  }
+
+  if (date_debut && date_fin) {
+    const debut = new Date(date_debut);
+    const fin = new Date(date_fin);
+
+    if (
+      Number.isNaN(debut.getTime()) ||
+      Number.isNaN(fin.getTime()) ||
+      debut >= fin
+    ) {
+      return res.status(400).json({
+        erreurs: ["Période de réservation invalide"],
+      });
+    }
+  }
   for (const [nom, valeur] of Object.entries({
     capacite,
     hotel,
@@ -107,8 +135,32 @@ router.get("/", async (req, res) => {
         : { lte: Number(prix_max), equals: prixExact };
   }
 
-  const chambres = await prisma.chambre.findMany({ where: filter });
-  return res.json(chambres);
+  if (date_debut && date_fin) {
+    const debut = new Date(date_debut);
+    const fin = new Date(date_fin);
+
+    filter.reservation = {
+      none: {
+        statut: "confirmee",
+        dateArrivee: { lt: fin },
+        dateDepart: { gt: debut },
+      },
+    };
+  }
+
+  try {
+    const chambres = await prisma.chambre.findMany({
+      where: filter,
+    });
+
+    return res.json(chambres);
+  } catch (error) {
+    console.error("Erreur GET /chambres :", error);
+
+    return res.status(500).json({
+      erreur: error.message,
+    });
+  }
 });
 /**
  * @openapi
