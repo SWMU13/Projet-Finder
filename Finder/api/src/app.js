@@ -23,7 +23,7 @@ const spec = swaggerJsdoc({
       },
     },
   },
-  apis: ["./src/server.js"],
+  apis: ["./src/route/*.js"],
   tags: ["Hotels", "Chambres", "Reservations", "Authentification", "Comptes"],
 });
 app.use("/docs", swaggerUi.serve, swaggerUi.setup(spec));

@@ -20,7 +20,7 @@ const spec = swaggerJsdoc({
       },
     },
   },
-  apis: ["./src/routes/*.js"],
+  apis: ["./src/route/*.js"],
 });
 
 const router = Router();

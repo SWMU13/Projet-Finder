@@ -40,7 +40,7 @@ const spec = swaggerJsdoc({
       },
     },
   },
-  apis: ["./src/routes/*.js"],
+  apis: ["./src/route/*.js"],
 });
 
 export function authentifier(req, res, next) {

@@ -20,7 +20,7 @@ const spec = swaggerJsdoc({
       },
     },
   },
-  apis: ["./src/routes/*.js"],
+  apis: ["./src/route/*.js"],
 });
 const router = Router();
 /**
@@ -56,11 +56,25 @@ const router = Router();
  *         schema:
  *           type: number
  *         description: Prix exact par nuit
+ *       - in: query
+ *         name: date_debut
+ *         schema:
+ *           type: string
+ *           format: date
+ *         description: Date de début de la période de réservation
+ *       - in: query
+ *         name: date_fin
+ *         schema:
+ *           type: string
+ *           format: date
+ *         description: Date de fin de la période de réservation
  *     responses:
  *       200:
  *         description: Liste des chambres
  *       400:
  *         description: Paramètres de recherche invalides
+ *       500:
+ *        description: Erreur interne du serveur
  */
 router.get("/", async (req, res) => {
   const {
@@ -162,6 +176,7 @@ router.get("/", async (req, res) => {
     });
   }
 });
+
 /**
  * @openapi
  * /chambres:

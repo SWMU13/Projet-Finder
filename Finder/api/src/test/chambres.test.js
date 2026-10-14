@@ -66,7 +66,6 @@ describe("API Chambres", () => {
     expect(secondePeriode.body).toHaveLength(32);
     expect(secondePeriode.body.some((chambre) => chambre.id === 4)).toBe(true);
   });
-
   it("3 - refuse la création d'une chambre sans authentification", async () => {
     const res = await request(app).post("/chambres").send({
       numero: "TEST-999",
