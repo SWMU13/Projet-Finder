@@ -40,7 +40,12 @@ export const schemaFiltresChambres = z.object({
 
 export const schemaReservation = z.object({
   chambreId: z.number(),
-  dateArrivee: z.string(),
+  dateArrivee: z
+    .string()
+    .refine(
+      (date) => new Date(date) < new Date(req.body.dateDepart),
+      "La date d'arrivée doit être antérieure à la date de départ",
+    ),
   dateDepart: z.string(),
   nbPersonnes: z.number(),
   demandeSpeciale: z.string(),

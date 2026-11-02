@@ -46,7 +46,13 @@ const router = Router();
  */
 router.get("/", async (req, res) => {
   const hotels = await prisma.hotel.findMany();
-  return res.json(hotels);
+  return res.json(
+    hotels.map((hotel) => ({
+      id: hotel.id,
+      nom: hotel.nom,
+      ville: hotel.ville,
+    })),
+  );
 });
 /**
  * @openapi

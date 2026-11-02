@@ -64,3 +64,23 @@ assez grand pour trancher
 ## Journal
 
 AAAA-MM-JJ ... création v1, étape 1
+
+# Spec Finder - Sprint 2 [MINIMAL]
+
+Équipe : ... Version : v1 du AAAA-MM-JJ (étape 1)
+Règle : relue au début de chaque séance ; chaque amendement est daté dans le
+journal.
+
+## Étapes 1 à 6
+
+[] E1 Le projet Vite et le premier composant
+
+[] E2 La liste, l'état local et la liste vide
+
+[] E3 La page de recherche : formulaire et appel de l'API
+
+[] E4 Pages, navigation, jeton et routes protégées
+
+[] E5 Réserver, annuler, et garder l'écran à jour
+
+[] E6 Migration TypeScript, blocs 1 à 3
