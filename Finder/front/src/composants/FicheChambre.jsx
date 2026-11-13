@@ -3,7 +3,7 @@ export default function FicheChambre({ chambre, hotel }) {
     <article>
       <h2>{chambre.nom}</h2>
       <p>ID: {chambre.numero}</p>
-      <p>{chambre.prixParNuit} € par nuit</p>
+      <p>{chambre.prix_nuit} € par nuit</p>
       <p>Hôtel:{hotel.nom}</p>
       <p>Catégorie: {chambre.categorie}</p>
     </article>
