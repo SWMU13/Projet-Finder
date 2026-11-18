@@ -6,7 +6,7 @@ import ListeChambres from "../composants/ListeChambres";
 import FicheChambre from "../composants/FicheChambre";
 import FicheHotel from "../composants/FicheHotel";
 
-export default function Recherche({ hotel }) {
+export default function Recherche() {
 
   const [criteres, setCriteres] = useState({ hotel: "", date_debut: "", date_fin: "", capacite: "", prix_max: "",  categorie: "" });
   const [valides, setValides] = useState({});
@@ -89,7 +89,7 @@ useEffect(() => {
             onClick={() => setChambreSelectionnee(null)}>
             Fermer
           </button><ListeChambres  chambres={chambres}   onChoix={setChambreSelectionnee}   />
-          {chambreSelectionnee && (  <FicheChambre  chambre={chambreSelectionnee}  hotel={hotel} /> )} </>  )}
+          {chambreSelectionnee && (  <FicheChambre  chambre={chambreSelectionnee}  hotel={hotelSelectionne} /> )} </>  )}
     </div>
   );
 }

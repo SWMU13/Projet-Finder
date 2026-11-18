@@ -1,23 +1,46 @@
-
-import FicheHotel from "./composants/FicheHotel";
+import { BrowserRouter, Routes, Route, Link
+} from "react-router-dom";
+import Connexion from "./pages/Connexion";
+import Inscription from "./pages/Inscription";
 import Recherche from "./pages/Recherche";
-
-const hotel = {
-  nom: "Hôtel de France",
-  adresse: "123 Rue de la Paix",
-  ville: "Paris",
-  codePostal: "75001",
-  description: "Un hôtel charmant au cœur de la ville.",
-  numero: "1",
-};
-
+import Reservation from "./pages/Reservation";
+import MesReservations from "./pages/MesReservations";
+import Accueil from "./pages/Accueil";
 function App() {
   return (
-    <div style={{ textAlign: "center" }}>
-      <h1>Finder</h1>
-      <Recherche hotel={hotel} />
-    </div>
+    <BrowserRouter>
+      <div style={{ textAlign: "center" }}>
+        <h1>Finder</h1>
+        <nav>
+          <Link to="/recherche">Recherche</Link>
+          {" | "}
+          <Link to="/mes-reservations">Mes réservations</Link>
+          {" | "}
+          <Link to="/inscription">Inscription</Link>
+          {" | "}
+          <Link to="/connexion">Connexion</Link>
+        </nav>
+        <hr />
+        <Routes>
+          <Route path="/connexion" element={<Connexion />} />
+          <Route path="/inscription" element={<Inscription />} />
+          <Route path="/recherche" element={<Recherche />} />
+          <Route path="/reserver/:id" element={<Reservation />} />
+          <Route path="/mes-reservations" element={<MesReservations />} />
+          <Route path="/" element={<Accueil />} />
+          <Route
+            path="*"
+            element={
+              <>
+                <h2>Page introuvable</h2>
+                <p>Cette adresse ne correspond à aucune page de Finder.</p>
+                <Link to="/recherche">Retour à la recherche</Link>
+              </>
+            }
+          />
+        </Routes>
+      </div>
+    </BrowserRouter>
   );
 }
-
 export default App;
