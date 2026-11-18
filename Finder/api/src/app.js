@@ -1,4 +1,5 @@
 import express from "express";
+import cors from "cors";
 import chambresRoutes from "./route/chambres.js";
 import hotelsRoutes from "./route/hotel.js";
 import reservationsRoutes from "./route/reservations.js";
@@ -7,11 +8,15 @@ import swaggerJsdoc from "swagger-jsdoc";
 import swaggerUi from "swagger-ui-express";
 const app = express();
 
+app.use(cors({ origin: ["http://localhost:5173"]}));
 app.use(express.json());
 app.use("/chambres", chambresRoutes);
 app.use("/hotels", hotelsRoutes);
 app.use("/reservations", reservationsRoutes);
 app.use("/auth", authRoutes);
+
+
+
 
 const spec = swaggerJsdoc({
   definition: {

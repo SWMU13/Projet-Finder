@@ -163,6 +163,11 @@ router.get("/", async (req, res) => {
   }
 
   try {
+const toutesLesChambres = await prisma.chambre.findMany();
+
+console.log("Nombre total de chambres :", toutesLesChambres.length);
+console.log("Liste des chambres :", toutesLesChambres);
+
     const chambres = await prisma.chambre.findMany({
       where: filter,
     });

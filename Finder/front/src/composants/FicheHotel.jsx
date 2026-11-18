@@ -2,6 +2,7 @@ export default function FicheHotel({ hotel }) {
   return (
     <article>
       <h2>{hotel.nom}</h2>
+      <p>{hotel.numero}</p>
       <p>{hotel.adresse}</p>
       <h3>{hotel.ville}</h3>
       <h3>{hotel.codePostal}</h3>
