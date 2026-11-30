@@ -236,6 +236,27 @@ router.post("/login", async (req, res) => {
     },
   });
 
+console.log("Email recherché :", email.trim().toLowerCase());
+console.log("Compte trouvé :", !!compte);
+
+console.log("Hash présent :", !!compte?.motDePasseClaire);
+
+if (compte) {
+  console.log(
+    "Mot de passe valide :",
+    await bcrypt.compare(motDePasse, compte.motDePasseClaire)
+  );
+}
+console.log("Longueur mot de passe reçu :", motDePasse.length);
+console.log("Longueur hash enregistré :", compte.motDePasseClaire.length);
+
+if (compte) {
+  console.log("ID du compte :", compte.id);
+  console.log("Hash présent :", !!compte.motDePasseClaire);
+}
+
+
+
   if (!compte || !(await bcrypt.compare(motDePasse, compte.motDePasseClaire))) {
     return res.status(401).json({
       erreur: "Identifiants invalides",

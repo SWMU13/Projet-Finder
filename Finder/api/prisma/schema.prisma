@@ -34,12 +34,11 @@ model Chambre {
 
   @@map("chambre")
 }
-
 model Compte {
   id               Int           @id @default(autoincrement())
   role             String
   email            String        @unique
-  motDePasseClaire String        @map("mot_de_passe_clair")
+  motDePasseClaire String        @map("mot_de_passe_clair") @db.VarChar(255)
   nom              String
   prenom           String
   hotel            Hotel?        @relation(fields: [hotelId], references: [id])

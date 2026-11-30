@@ -1,4 +1,4 @@
-export default function FicheHotel({ hotel }) {
+export default function FicheHotel({ hotel } : { hotel: any }) {
   return (
     <article>
       <h2>{hotel.nom}</h2>
