@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { API } from "../config";
 import { setJeton } from "../auth";
+import type { FormEvent } from "react";
 
 export default function Connexion() {
   const [email, setEmail] = useState("");
@@ -13,7 +14,7 @@ export default function Connexion() {
   const navigate = useNavigate();
 
   
-async function connecter(e: React.FormEvent<HTMLFormElement>) {
+async function connecter(e: FormEvent<HTMLFormElement>) {
   e.preventDefault();
   setChargement(true);
   setErreur(null);

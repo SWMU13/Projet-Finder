@@ -6,6 +6,9 @@ import Recherche from "./pages/Recherche";
 import Reservation from "./pages/Reservation";
 import MesReservations from "./pages/MesReservations";
 import Accueil from "./pages/Accueil";
+import RouteProtegee from "./composants/RouteProtegee";
+import { jeton } from "./auth";
+import Deconnexion from "./pages/Deconnexion";
 function App() {
   return (
     <BrowserRouter>
@@ -22,11 +25,12 @@ function App() {
         </nav>
         <hr />
         <Routes>
-          <Route path="/connexion" element={<Connexion />} />
+          if(!jeton()) { <Route path="/connexion" element={<Connexion />} />}
+          else{ <Route path="/deconnexion" element={<Deconnexion />} />}
           <Route path="/inscription" element={<Inscription />} />
           <Route path="/recherche" element={<Recherche />} />
-          <Route path="/reserver/:id" element={<Reservation />} />
-          <Route path="/mes-reservations" element={<MesReservations />} />
+          <Route path="/reservation/:id" element={<RouteProtegee><Reservation /></RouteProtegee>} />
+          <Route path="/mes-reservations" element={<RouteProtegee><MesReservations /></RouteProtegee>} />
           <Route path="/" element={<Accueil />} />
           <Route
             path="*"

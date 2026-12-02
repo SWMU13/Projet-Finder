@@ -116,23 +116,5 @@ return (
   onChoix={setChambreSelectionnee}
 />
 
-{chambreSelectionnee && (
-  <>
-    <FicheChambre
-      chambre={chambreSelectionnee}
-      hotel={hotelSelectionne}
-    />
-
-    <button
-      type="button"
-      onClick={() => setChambreSelectionnee(null)}
-    >
-      Fermer
-    </button>
-  </>
-)}
-      </>
-    )}
-  </div>
-);
-}
+{chambreSelectionnee && (<><FicheChambre chambre={chambreSelectionnee} hotel={hotelSelectionne} />
+    <button  type="button"  onClick={() => setChambreSelectionnee(null)} >  Fermer </button> </>)}  </> )}</div>);}
