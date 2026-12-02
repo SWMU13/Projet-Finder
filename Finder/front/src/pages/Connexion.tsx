@@ -5,7 +5,13 @@ import { API } from "../config";
 import { setJeton } from "../auth";
 import type { FormEvent } from "react";
 
-export default function Connexion() {
+type Props = {
+  setToken: (token: string | null) => void;
+};
+
+
+
+export default function Connexion({ setToken }: Props) {
   const [email, setEmail] = useState("");
   const [motDePasse, setMotDePasse] = useState("");
   const [erreur, setErreur] = useState<string | null>(null);
@@ -18,7 +24,7 @@ async function connecter(e: FormEvent<HTMLFormElement>) {
   e.preventDefault();
   setChargement(true);
   setErreur(null);
-
+  
   try {
     const reponse = await fetch(`${API}/auth/login`, {
       method: "POST",
@@ -42,6 +48,8 @@ async function connecter(e: FormEvent<HTMLFormElement>) {
     }
 
     setJeton(data.token);
+
+    setToken(data.token);
 
     navigate("/recherche");
 

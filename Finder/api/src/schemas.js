@@ -39,14 +39,21 @@ export const schemaFiltresChambres = z.object({
 });
 
 export const schemaReservation = z.object({
-  chambreId: z.number(),
-  dateArrivee: z
-    .string()
-    .refine(
-      (date) => new Date(date) < new Date(req.body.dateDepart),
-      "La date d'arrivée doit être antérieure à la date de départ",
-    ),
-  dateDepart: z.string(),
-  nbPersonnes: z.number(),
+  chambreId: z.number().int().positive(),
+
+  dateArrivee: z.string().min(1, "Date d'arrivée obligatoire"),
+
+  dateDepart: z.string().min(1, "Date de départ obligatoire"),
+
+  nbPersonnes: z.number().int().positive(),
+
   demandeSpeciale: z.string(),
-});
+}).refine(
+  (reservation) =>
+    new Date(reservation.dateArrivee) <
+    new Date(reservation.dateDepart),
+  {
+    message: "La date d'arrivée doit être antérieure à la date de départ",
+    path: ["dateDepart"],
+  }
+);

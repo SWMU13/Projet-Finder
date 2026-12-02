@@ -9,7 +9,9 @@ import Accueil from "./pages/Accueil";
 import RouteProtegee from "./composants/RouteProtegee";
 import { jeton } from "./auth";
 import Deconnexion from "./pages/Deconnexion";
+import { useState } from "react";
 function App() {
+  const [token, setToken] = useState<string | null>(jeton());
   return (
     <BrowserRouter>
       <div style={{ textAlign: "center" }}>
@@ -18,18 +20,25 @@ function App() {
           <Link to="/recherche">Recherche</Link>
           {" | "}
           <Link to="/mes-reservations">Mes réservations</Link>
+           
           {" | "}
           <Link to="/inscription">Inscription</Link>
           {" | "}
-          <Link to="/connexion">Connexion</Link>
+          {!token ?  (
+            <Link to="/connexion">Connexion</Link>
+          ) : (
+            <Link to="/deconnexion">Deconnexion</Link>
+          )}
+         
+       
         </nav>
         <hr />
         <Routes>
-          if(!jeton()) { <Route path="/connexion" element={<Connexion />} />}
-          else{ <Route path="/deconnexion" element={<Deconnexion />} />}
+            <Route path="/connexion" element={<Connexion   setToken={setToken}   />} />
+          <Route path="/deconnexion" element={<Deconnexion setToken={setToken} />} />
           <Route path="/inscription" element={<Inscription />} />
           <Route path="/recherche" element={<Recherche />} />
-          <Route path="/reservation/:id" element={<RouteProtegee><Reservation /></RouteProtegee>} />
+         <Route path="/reserver/:id" element={ <RouteProtegee>   <Reservation /> </RouteProtegee> }/>
           <Route path="/mes-reservations" element={<RouteProtegee><MesReservations /></RouteProtegee>} />
           <Route path="/" element={<Accueil />} />
           <Route

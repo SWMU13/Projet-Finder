@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import { API } from "../config";
-
+import { Link } from "react-router-dom";
 import ListeChambres from "../composants/ListeChambres";
 import FicheChambre from "../composants/FicheChambre";
 import FicheHotel from "../composants/FicheHotel";
@@ -108,13 +108,37 @@ return (
         {erreur}
       </p>
     )}
+   
     {!chargement && !erreur && (
       <>
         <h3>Résultats : {chambres.length} chambre(s)</h3>
-       <ListeChambres
-  chambres={chambres}
-  onChoix={setChambreSelectionnee}
-/>
 
-{chambreSelectionnee && (<><FicheChambre chambre={chambreSelectionnee} hotel={hotelSelectionne} />
-    <button  type="button"  onClick={() => setChambreSelectionnee(null)} >  Fermer </button> </>)}  </> )}</div>);}
+        <ListeChambres
+          chambres={chambres}
+          onChoix={setChambreSelectionnee}
+        />
+
+        {chambreSelectionnee && (
+          <>
+            <FicheChambre
+              chambre={chambreSelectionnee}
+              hotel={hotelSelectionne}
+            />
+
+            <Link to={`/reserver/${chambreSelectionnee.id}`}>
+              Réserver cette chambre
+            </Link>
+
+            <button
+              type="button"
+              onClick={() => setChambreSelectionnee(null)}
+            >
+              Fermer
+            </button>
+          </>
+        )}
+      </>
+    )}
+  </div>
+);
+}

@@ -220,11 +220,7 @@ router.post("/", authentifier, exigeRole("voyageur"), async (req, res) => {
   const { chambreId, dateArrivee, dateDepart, nbPersonnes, demandeSpeciale } =
     resultat.data;
 
-  if (new Date(dateArrivee) >= new Date(dateDepart)) {
-    return res.status(400).json({
-      erreur: "La date d'arrivée doit être antérieure à la date de départ",
-    });
-  }
+  
   try {
     const reservation = await prisma.reservation.create({
       data: {

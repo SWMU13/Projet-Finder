@@ -23,6 +23,52 @@ const spec = swaggerJsdoc({
   apis: ["./src/route/*.js"],
 });
 const router = Router();
+
+
+
+/**
+ * Récupérer une chambre par son identifiant
+ */
+router.get("/:id", async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({
+        erreur: "Identifiant de chambre invalide",
+      });
+    }
+
+    const chambre = await prisma.chambre.findUnique({
+      where: {
+        id: id,
+      },
+      include: {
+        hotel: true,
+      },
+    });
+
+    if (!chambre) {
+      return res.status(404).json({
+        erreur: "Chambre introuvable",
+      });
+    }
+
+    return res.json(chambre);
+
+  } catch (error) {
+    console.error("Erreur GET /chambres/:id :", error);
+
+    return res.status(500).json({
+      erreur: "Erreur serveur",
+    });
+  }
+});
+
+
+
+
+
 /**
  * @openapi
  * /chambres:

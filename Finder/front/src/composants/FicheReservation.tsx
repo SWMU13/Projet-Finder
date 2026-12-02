@@ -1,13 +1,33 @@
 
-export default function FicheReservation({ reservation }: { reservation: any }) {
+export default function FicheReservation({
+  reservation,
+}: {
+  reservation: any;
+}) {
   return (
     <article>
-      <h2>Fiche de la chambre {reservation.chambre.id}</h2>
-      <p>ID : {reservation.chambre.id}</p>
-      <p>Numéro : {reservation.chambre.numero}</p>
-      <p>{reservation.chambre.prix_nuit} € par nuit</p>
-      <p>Hôtel : {reservation.hotel?.nom ?? "Non renseigné"}</p>
+      <h2>
+        Chambre {reservation.chambre.numero} (
+        {reservation.chambre.hotel?.nom ?? "Non renseigné"})
+      </h2>
+
+      <p>
+        Date d'arrivée :{" "}
+        {new Date(reservation.dateArrivee).toLocaleDateString("fr-FR")}
+      </p>
+
+      <p>
+        Date de départ :{" "}
+        {new Date(reservation.dateDepart).toLocaleDateString("fr-FR")}
+      </p>
+
+      <p>Personnes : {reservation.nbPersonnes}</p>
+
+      <p>Prix : {reservation.chambre.prixNuit} € par nuit</p>
+
       <p>Catégorie : {reservation.chambre.categorie}</p>
+
+      <p>Statut : {reservation.statut}</p>
     </article>
   );
 }
