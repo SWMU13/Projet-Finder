@@ -69,14 +69,14 @@ export default function MesReservations() {
     };
   }, [version]);
 
-  
+ 
   function recharger() {
     setChargement(true);
     setErreur(null);
     setVersion((v) => v + 1);
   }
 
- 
+  
   async function annulerReservation(id: number) {
     if (annulation !== null) return;
 
@@ -93,10 +93,11 @@ export default function MesReservations() {
 
       if (!reponse.ok) {
         setErreur("Annulation refusée.");
-        setVersion((v) => v + 1);
+        recharger();
         return;
       }
 
+     
       recharger();
 
     } catch {
@@ -124,21 +125,25 @@ export default function MesReservations() {
         <p>Vous n'avez aucune réservation.</p>
       ) : (
         <ul>
-          {reservations.map((reservation) => (
+          {reservations.filter((reservation) => reservation.statut !== "annulee")
+          .map((reservation) => (
             <li key={reservation.id}>
               <FicheReservation reservation={reservation} />
 
-              {reservation.statut !== "annulee" && (
-                <button
-                  type="button"
-                  disabled={annulation !== null}
-                  onClick={() => annulerReservation(reservation.id)}
-                >
-                  {annulation === reservation.id
-                    ? "Annulation en cours..."
-                    : "Annuler"}
-                </button>
-              )}
+              {reservation.statut !== "annulee" &&
+                reservation.statut !== "confirmee" && (
+                  <button
+                    type="button"
+                    disabled={annulation !== null}
+                    onClick={() =>
+                      annulerReservation(reservation.id)
+                    }
+                  >
+                    {annulation === reservation.id
+                      ? "Annulation en cours..."
+                      : "Annuler"}
+                  </button>
+                )}
             </li>
           ))}
         </ul>

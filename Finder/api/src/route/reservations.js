@@ -25,12 +25,14 @@ const spec = swaggerJsdoc({
 
 const router = Router();
 
+
 const TRANSITIONS_AUTORISEES = {
-  en_attente: ["confirmee", "refusee"],
-  confirmee: [],
+  en_attente: ["confirmee", "refusee", "annulee"],
+  confirmee: ["annulee"],
   refusee: [],
   annulee: [],
 };
+
 
 function transitionValide(actuel, voulu) {
   return (TRANSITIONS_AUTORISEES[actuel] || []).includes(voulu);
