@@ -21,8 +21,10 @@ function App() {
           {" | "}
           <Link to="/mes-reservations">Mes réservations</Link>
            
-          {" | "}
-          <Link to="/inscription">Inscription</Link>
+          
+          {!token ?  ( 
+           <Link to="/inscription">|  Inscription</Link>
+          ) : null}
           {" | "}
           {!token ?  (
             <Link to="/connexion">Connexion</Link>

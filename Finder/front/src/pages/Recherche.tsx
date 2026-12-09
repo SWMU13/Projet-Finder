@@ -80,7 +80,7 @@ useEffect(() => {
 return (
   <div>
     <h2>Rechercher une chambre</h2>
-    <form onSubmit={rechercher}>
+    <form onSubmit={rechercher} className="form-recherche">
       <input type="number"  name="hotel"   placeholder="Hôtel"   value={criteres.hotel}   onChange={changer}  />
       <input   type="date"    name="date_debut"    value={criteres.date_debut}   onChange={changer}   />
       <input   type="date"    name="date_fin"   value={criteres.date_fin}   onChange={changer}   />
@@ -95,50 +95,83 @@ return (
       </select>
       <button type="submit">Rechercher</button>
     </form>
-    {chargementHotel && <p>Chargement de l'hôtel...</p>}
-    {erreurHotel && ( <p role="alert" style={{ color: "red" }}>
-    {erreurHotel}
-    </p> )}
-    {hotelSelectionne && (   <FicheHotel hotel={hotelSelectionne} />  )}
-    <hr />
-    {chargement && <p>Chargement...</p>}
-
-    {erreur && (
-      <p role="alert" style={{ color: "red" }}>
-        {erreur}
-      </p>
-    )}
    
-    {!chargement && !erreur && (
-      <>
-        <h3>Résultats : {chambres.length} chambre(s)</h3>
+{chargementHotel && (
+  <p className="message-chargement">
+    Chargement de l'hôtel...
+  </p>
+)}
 
-        <ListeChambres
-          chambres={chambres}
-          onChoix={setChambreSelectionnee}
-        />
+{erreurHotel && (
+  <p className="message-erreur" role="alert">
+    {erreurHotel}
+  </p>
+)}
 
-        {chambreSelectionnee && (
-          <>
-            <FicheChambre
-              chambre={chambreSelectionnee}
-              hotel={hotelSelectionne}
-            />
+{hotelSelectionne && (
+  <div className="section-hotel">
+    <FicheHotel hotel={hotelSelectionne} />
+  </div>
+)}
 
-            <Link to={`/reserver/${chambreSelectionnee.id}`}>
-              Réserver cette chambre
-            </Link>
+<hr />
 
-            <button
-              type="button"
-              onClick={() => setChambreSelectionnee(null)}
-            >
-              Fermer
-            </button>
-          </>
-        )}
-      </>
-    )}
+{chargement && (
+  <p className="message-chargement">Chargement...</p>
+)}
+
+{erreur && (
+  <p className="message-erreur" role="alert">
+    {erreur}
+  </p>
+)}
+
+{!chargement && !erreur && (
+  <section className="section-resultats">
+
+    <h3>Résultats : {chambres.length} chambre(s)</h3>
+
+    <ListeChambres
+      chambres={chambres}
+      onChoix={setChambreSelectionnee}
+    />
+
+  
+{chambreSelectionnee && (
+  <div className="modal-overlay">
+    <div className="modal-details">
+
+      <button
+        className="modal-fermer"
+        type="button"
+        onClick={() => setChambreSelectionnee(null)}
+      >
+        ×
+      </button>
+
+      <FicheChambre
+        chambre={chambreSelectionnee}
+        hotel={hotelSelectionne}
+      />
+
+      <Link
+        className="btn-reserver"
+        to={`/reserver/${chambreSelectionnee.id}`}
+      >
+        Réserver cette chambre
+      </Link>
+
+    </div>
+  </div>
+)}
+
+
+  </section>
+
+  )}
   </div>
 );
 }
+
+
+

@@ -73,7 +73,7 @@ export default function Inscription() {
     <div>
       <h2>Inscription</h2>
 
-      <form onSubmit={inscrire}>
+      <form onSubmit={inscrire}className="form-inscription">
         <div>
           <label>Nom</label>
           <input

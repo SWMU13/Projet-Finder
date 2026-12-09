@@ -125,7 +125,7 @@ export default function MesReservations() {
         <p>Vous n'avez aucune réservation.</p>
       ) : (
         <ul>
-          {reservations.filter((reservation) => reservation.statut !== "annulee")
+          {reservations.filter((reservation) => reservation.statut !== "annulee" && reservation.dateDepart >= new Date().toISOString()).sort((a, b) => new Date(b.dateArrivee).getTime() - new Date(a.dateArrivee).getTime())
           .map((reservation) => (
             <li key={reservation.id}>
               <FicheReservation reservation={reservation} />
