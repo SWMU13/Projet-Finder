@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { API } from "../config";
 import type { FormEvent } from "react";
-
+    // Composant Inscription pour gérer l'inscription de l'utilisateur
 export default function Inscription() {
   const [nom, setNom] = useState("");
   const [prenom, setPrenom] = useState("");
@@ -16,20 +16,20 @@ export default function Inscription() {
   const [chargement, setChargement] = useState(false);
 
   const navigate = useNavigate();
-
+// Fonction pour gérer la soumission du formulaire d'inscription
   async function inscrire(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-
+// on réinitialise les messages d'erreur et de succès
     setErreur(null);
     setMessage(null);
-
+// on vérifie que les mots de passe correspondent
     if (motDePasse !== confirmation) {
       setErreur("Les mots de passe ne correspondent pas.");
       return;
     }
-
+// on envoie une requête POST à l'API pour créer un nouvel utilisateur
     setChargement(true);
-
+// on utilise try/catch pour gérer les erreurs de la requête
     try {
       const reponse = await fetch(`${API}/auth/register`, {
         method: "POST",
@@ -45,26 +45,26 @@ export default function Inscription() {
       });
 
       const data = await reponse.json();
-
+// si le serveur ne renvoie pas un statut 200, on lève une erreur
       if (!reponse.ok) {
         throw new Error(
           data.erreur || "Erreur lors de l'inscription."
         );
       }
-
+// si l'inscription est réussie, on affiche un message de succès et on redirige vers la page de connexion
       setMessage("Inscription réussie ! Vous pouvez vous connecter.");
-
+// on redirige vers la page de connexion après 1,5 secondes
       setTimeout(() => {
         navigate("/connexion");
       }, 1500);
-
+// on gère les erreurs de la requête
     } catch (err: unknown) {
       setErreur(
         err instanceof Error
           ? err.message
           : "Service indisponible."
       );
-    } finally {
+    } finally {// on arrête le chargement
       setChargement(false);
     }
   }

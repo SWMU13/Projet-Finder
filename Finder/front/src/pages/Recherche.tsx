@@ -6,11 +6,12 @@ import { Link } from "react-router-dom";
 import ListeChambres from "../composants/ListeChambres";
 import FicheChambre from "../composants/FicheChambre";
 import FicheHotel from "../composants/FicheHotel";
-
+///////////////////////////////////////////////////Interface Objects//////////////////////////////////////////////////////////
 interface Criteres { hotel: string; date_debut: string; date_fin: string; capacite: string; prix_max: string; categorie: string;}
 interface Chambre { id: number; [key: string]: unknown;}
 interface Hotel {id: number;[key: string]: unknown;}
 export default function Recherche() {
+  ///////////////////////////////////Variables d'état////////////////////////////////////////////
   const [criteres, setCriteres] = useState<Criteres>({hotel: "", date_debut: "", date_fin: "",capacite: "", prix_max: "", categorie: ""});
   const [valides, setValides] = useState<Criteres>({hotel: "",date_debut: "", date_fin: "", capacite: "", prix_max: "", categorie: "" });
   const [version, setVersion] = useState(0);
@@ -22,7 +23,7 @@ export default function Recherche() {
   const [chargementHotel, setChargementHotel] = useState(false);
   const [erreurHotel, setErreurHotel] = useState<string | null>(null);
  
-  
+  // useEffect permet d'exécuter du code après le rendu du composant, // ici pour effectuer la recherche de chambres en fonction des critères valides
 useEffect(() => {
   let annule = false;
   const params = new URLSearchParams();
@@ -31,50 +32,70 @@ useEffect(() => {
       params.set(cle, valeur);
     }
   }
+  // on effectue la requête fetch pour récupérer les chambres correspondant aux critères valides
   const q = params.toString();
+  // on gère la réponse de l'API
   fetch(`${API}/chambres${q ? "?" + q : ""}`)
     .then(r => {
+      // on vérifie si la réponse est correcte
       if (!r.ok) {
         throw new Error(`HTTP ${r.status}`);
       }
+      // on récupère les données de la réponse
       return r.json();
     })
+    // on met à jour le state des chambres si la requête est réussie
     .then((data: Chambre[]) => {
       if (!annule) {
+        // on met à jour le state des chambres avec les données reçues
         setChambres(data);
         setErreur(null);
       }
     })
+    // on gère les erreurs si la requête échoue
     .catch(() => {
       if (!annule) {
         setErreur("Service indisponible, réessayez plus tard.");
       }
     })
+    // cette partie s'exécute toujours à la fin, que la requête ait réussi ou échoué
     .finally(() => {
       if (!annule) {
         setChargement(false);
       }
     });
+    // on retourne une fonction de nettoyage qui sera appelée si le composant est démonté avant la fin de la requête
   return () => {
     annule = true;
   };
-}, [valides, version]);
+},// on exécute ce useEffect à chaque fois que les critères valides ou la version changent
+ [valides, version]);
 
-
-  useEffect(() => {if (!valides.hotel) {setHotelSelectionne(null); return; }
-    let annule = false;
+// useEffect pour charger les informations de l'hôtel sélectionné si un hôtel est choisi et validé
+  useEffect(() => {if (!valides.hotel) /* Vérifie si un hôtel a été sélectionné et validé*/{setHotelSelectionne(null); return; }   // Aucun hôtel sélectionné : on remet le state à null
+    let annule = false; // Variable permettant d'ignorer une ancienne requête
     fetch(`${API}/hotels/${encodeURIComponent(valides.hotel)}`)
-      .then(r => { if (!r.ok) {throw new Error(`HTTP ${r.status}`); } return r.json();})
+      .then(r => { if (!r.ok) {throw new Error(`HTTP ${r.status}`); } return r.json();}) // Si le serveur retourne une erreur HTTP (404, 500...)
+       // Deuxième étape : on récupère les données de l'hôtel
       .then((data: Hotel) => {if (!annule) {setHotelSelectionne(data); setErreurHotel(null); }})
-      .catch(() => { if (!annule) {  setHotelSelectionne(null);  setErreurHotel("Hôtel introuvable ou service indisponible."); } })
+       // Gestion des erreurs si la requête échoue
+        .catch(() => { if (!annule) {  setHotelSelectionne(null);  setErreurHotel("Hôtel introuvable ou service indisponible."); } })
+         // Cette partie s'exécute toujours à la fin :
+        // que la requête ait réussi ou échoué
       .finally(() => { if (!annule) { setChargementHotel(false); }});
     return () => {annule = true; };}, [valides, version]);
 
+
+    // Fonction pour gérer les changements dans les champs du formulaire de recherche
   function changer(e: ChangeEvent<HTMLInputElement | HTMLSelectElement>)
    {const { name, value } = e.target;setCriteres(prev => ({...prev,  [name]: value }));}
+   // Fonction pour gérer la soumission du formulaire de recherche
   function rechercher(e: FormEvent<HTMLFormElement>) { e.preventDefault();setChargement(true); setErreur(null);
+    // on met à jour les critères valides avec les critères saisis dans le formulaire
     if (criteres.hotel !== "") { setChargementHotel(true);setErreurHotel(null);} 
+    // si aucun hôtel n'est sélectionné, on remet le state de l'hôtel sélectionné à null et on réinitialise les messages d'erreur
     else { setChargementHotel(false); setErreurHotel(null); setHotelSelectionne(null);}
+    // on met à jour les critères valides et on incrémente la version pour déclencher le useEffect de recherche
     setValides({ ...criteres }); setVersion(v => v + 1); }
  
 return (

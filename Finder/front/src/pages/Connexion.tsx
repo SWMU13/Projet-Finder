@@ -4,27 +4,27 @@ import { useNavigate } from "react-router-dom";
 import { API } from "../config";
 import { setJeton } from "../auth";
 import type { FormEvent } from "react";
-
+// Définition du type Props pour le composant Connexion
 type Props = {
   setToken: (token: string | null) => void;
 };
 
 
-
+// Composant Connexion pour gérer la connexion de l'utilisateur
 export default function Connexion({ setToken }: Props) {
   const [email, setEmail] = useState("");
   const [motDePasse, setMotDePasse] = useState("");
   const [erreur, setErreur] = useState<string | null>(null);
   const [chargement, setChargement] = useState(false);
-
+// on utilise useNavigate pour rediriger l'utilisateur après la connexion
   const navigate = useNavigate();
 
-  
+  // Fonction pour gérer la soumission du formulaire de connexion
 async function connecter(e: FormEvent<HTMLFormElement>) {
   e.preventDefault();
   setChargement(true);
   setErreur(null);
-  
+  // on envoie une requête POST à l'API pour se connecter avec les identifiants fournis
   try {
     const reponse = await fetch(`${API}/auth/login`, {
       method: "POST",
@@ -36,23 +36,23 @@ async function connecter(e: FormEvent<HTMLFormElement>) {
         motDePasse,
       }),
     });
-
+// on récupère les données de la réponse
     const data = await reponse.json();
-
+// si le serveur ne renvoie pas un statut 200, on lève une erreur
     if (!reponse.ok) {
       throw new Error(data.erreur || "Identifiants invalides");
     }
-
+// si le serveur ne renvoie pas de jeton, on lève une erreur
     if (!data.token) {
       throw new Error("Jeton non reçu.");
     }
-
+// on stocke le jeton dans le localStorage
     setJeton(data.token);
-
+// on met à jour le state du token dans le composant parent
     setToken(data.token);
-
+// renvoi page recherche
     navigate("/recherche");
-
+// on gère les erreurs
   } catch (err: unknown) {
     setErreur(
       err instanceof Error
